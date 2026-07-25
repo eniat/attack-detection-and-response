@@ -1,0 +1,24 @@
+title: Suspicious Mailbox Forwarding Rule
+id: d101d0ed-7ce5-5702-89d4-fbf0e3c6fe4d
+status: experimental
+description: Detects inbox rules that forward emails externally.
+author: attack-detection-and-response
+date: 2026/07/25
+tags:
+- attack.collection
+- attack.t1114
+logsource:
+  product: m365
+  service: threat_management
+detection:
+  selection:
+    Operation: New-InboxRule
+    Parameters|contains:
+    - forward_to
+    - redirect_to
+    - forward_as_attachment_to
+  condition: selection
+falsepositives:
+- User-created legitimate forwarding rule
+- Approved mailbox delegation workflow
+level: critical

@@ -1,0 +1,23 @@
+title: Impossible Travel
+id: 965f8366-11b1-54e2-a841-bac32fc37117
+status: experimental
+description: 'Detects successful logins from different countries within an unrealistic
+  time window. Correlation: successful logins from different countries within 2 hours.'
+author: attack-detection-and-response
+date: 2026/07/25
+tags:
+- attack.initial-access
+- attack.t1078
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    EventType: signin
+    Status: success
+  condition: selection
+falsepositives:
+- VPN usage
+- Corporate proxy
+- Cloud security service routing traffic through another country
+level: high

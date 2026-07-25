@@ -1,0 +1,23 @@
+title: MFA Fatigue
+id: 3c02891e-c1be-55a9-a3de-ada1220a6073
+status: experimental
+description: 'Detects repeated MFA denials followed by successful MFA authentication.
+  Correlation: >= 5 MFA denials followed by success within 60 minutes.'
+author: attack-detection-and-response
+date: 2026/07/25
+tags:
+- attack.credential-access
+- attack.t1621
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    EventType: signin
+    MfaResult: denied
+  condition: selection
+falsepositives:
+- User repeatedly failed MFA accidentally
+- Mobile device notification issue
+- Authentication app sync problem
+level: high

@@ -17,6 +17,9 @@ services:
     container_name: identity_detection_backend
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:change-me@postgres:5432/identity_detection}
+      DETECTIONS_DIR: /detections
+    volumes:
+      - ./detections:/detections:ro
     ports:
       - "8000:8000"
     depends_on:

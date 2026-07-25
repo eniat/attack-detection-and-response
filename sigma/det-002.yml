@@ -1,0 +1,23 @@
+title: Brute Force Login Attempt
+id: b2d4ac61-74e9-563a-88e4-93dca35a0a88
+status: experimental
+description: 'Detects repeated failed login attempts against a single user from one
+  source IP. Correlation: >= 10 failures against one user within 30 minutes.'
+author: attack-detection-and-response
+date: 2026/07/25
+tags:
+- attack.credential-access
+- attack.t1110
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    EventType: signin
+    Status: failure
+  condition: selection
+falsepositives:
+- User forgot password
+- Password manager misconfiguration
+- Legacy application using stale credentials
+level: medium

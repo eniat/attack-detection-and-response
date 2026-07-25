@@ -1,0 +1,23 @@
+title: Password Spray Attack
+id: dc39b397-791c-540c-8ce2-2d33318ed2e1
+status: experimental
+description: 'Detects one source IP generating failed login attempts against many
+  users. Correlation: >= 20 failures across >= 10 users within 60 minutes.'
+author: attack-detection-and-response
+date: 2026/07/25
+tags:
+- attack.credential-access
+- attack.t1110.003
+logsource:
+  product: azure
+  service: signinlogs
+detection:
+  selection:
+    EventType: signin
+    Status: failure
+  condition: selection
+falsepositives:
+- SSO outage
+- Misconfigured service account
+- Corporate VPN authentication issue
+level: high

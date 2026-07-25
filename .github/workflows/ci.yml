@@ -17,6 +17,8 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+      - name: Validate detection rule pack
+        run: python ../scripts/validate_rules.py
 
   frontend:
     runs-on: ubuntu-latest

@@ -51,6 +51,13 @@ Each detection runs over a batch of normalised events and emits scored, MITRE-ma
 | Suspicious OAuth consent | DET-005 | T1566 | Consent granted to an app requesting Mail.Read, Files.Read.All or offline_access |
 | Suspicious mailbox forwarding | DET-006 | T1114 | New-InboxRule forwarding to a domain outside `INTERNAL_DOMAINS` |
 
+## Detection-as-code rule pack
+
+Detections are not hardcoded. Every rule lives as YAML in `detections/`, and the engine loads its thresholds, severity and MITRE mapping from that pack at import time, so the YAML is the single source of truth.
+
+- Validate the pack: `cd backend && python ../scripts/validate_rules.py`. This also runs in CI and fails the build on a malformed rule.
+- Publish to Sigma: `cd backend && python ../scripts/export_sigma.py` writes portable [Sigma](https://sigmahq.io) rules to `sigma/`, tagged to ATT&CK and consumable by any Sigma-compatible SIEM.
+
 ## Tech Stack
 - Backend: Python, FastAPI, SQLAlchemy, Pandas
 - Database: PostgreSQL
@@ -95,6 +102,9 @@ docker compose up --build
 - Frontend dashboard
 - Docker Compose deployment
 - Pytest detection tests
+- YAML detection-as-code rule pack
+- Rule schema validation in CI
+- Sigma rule export
 
 ## Example scenario
 A password spray attack results in one successful login, followed by suspicious mailbox forwarding. The platform links the events into one investigation case and recommends containment actions.

@@ -3,19 +3,32 @@ from collections import defaultdict, Counter
 from datetime import timedelta
 
 from app.config import settings
+from app.services.rule_loader import get_rule, rule_alert_fields
 
-# Detection tuning mirroed documented thresholds in /detections/*.yml
-PASSWORD_SPRAY_WINDOW = timedelta(minutes= 60)
-PASSWORD_SPRAY_MIN_FAILURES = 20
-PASSWORD_SPRAY_MIN_USERS = 10
+# Thresholds and metadata are loaded from the YAML rule pack in /detections
+_password_spray_logic = get_rule("DET-001").logic
+PASSWORD_SPRAY_WINDOW = timedelta(minutes=_password_spray_logic["window_minutes"])
+PASSWORD_SPRAY_MIN_FAILURES = _password_spray_logic["min_failed_attempts"]
+PASSWORD_SPRAY_MIN_USERS = _password_spray_logic["min_unique_users"]
 
-BRUTE_FORCE_WINDOW = timedelta(minutes= 30)
-BRUTE_FORCE_MIN_FAILURES = 10
+_brute_force_logic = get_rule("DET-002").logic
+BRUTE_FORCE_WINDOW = timedelta(minutes=_brute_force_logic["window_minutes"])
+BRUTE_FORCE_MIN_FAILURES = _brute_force_logic["min_failed_attempts"]
 
-MFA_FATIGUE_WINDOW = timedelta(minutes= 60)
-MFA_FATIGUE_MIN_DENIALS = 5
+_impossible_travel_logic = get_rule("DET-003").logic
+IMPOSSIBLE_TRAVEL_MAX_GAP = timedelta(hours=_impossible_travel_logic["max_hours_between_logins"])
 
-MAILBOX_FORWARD_KEYS = ("forward_to", "redirect_to","forward_as_attachment_to")
+_mfa_fatigue_logic = get_rule("DET-004").logic
+MFA_FATIGUE_WINDOW = timedelta(minutes=_mfa_fatigue_logic["window_minutes"])
+MFA_FATIGUE_MIN_DENIALS = _mfa_fatigue_logic["min_mfa_denials"]
+
+_oauth_consent_logic = get_rule("DET-005").logic
+OAUTH_OPERATION = _oauth_consent_logic["operation"]
+OAUTH_SUSPICIOUS_PERMISSIONS = list(_oauth_consent_logic["suspicious_permissions"])
+
+_mailbox_rule_logic = get_rule("DET-006").logic
+MAILBOX_OPERATION = _mailbox_rule_logic["operation"]
+MAILBOX_FORWARD_KEYS = tuple(_mailbox_rule_logic["suspicious_fields"])
 
 def has_timestamp(event):
     """
@@ -166,16 +179,12 @@ def detect_password_spray(events):
             }
 
             alerts.append({
-                "rule_id": "DET-001",
-                "rule_name": "Password Spray Attack",
+                **rule_alert_fields("DET-001"),
                 "title": f"Password spray detected from {ip_address}",
                 "description": "One source IP generated failed login attempts against many different users within a short window.",
-                "severity": "High",
                 "score": 80,
                 "affected_user": "multiple",
                 "source_ip": ip_address,
-                "mitre_technique_id": "T1110.003",
-                "mitre_technique_name": "Password Spraying",
                 "evidence": json.dumps(evidence)
             })
 
@@ -208,16 +217,12 @@ def detect_brute_force(events):
             }
 
             alerts.append({
-                "rule_id": "DET-002",
-                "rule_name": "Brute Force Login Attempt",
+                **rule_alert_fields("DET-002"),
                 "title": f"Brute force attempt against {user}",
                 "description":"One source IP repeatedly failed authentication against one user within a short window.",
-                "severity": "Medium",
                 "score": 60,
                 "affected_user": user,
                 "source_ip": ip_address,
-                "mitre_technique_id": "T1110",
-                "mitre_technique_name": "Brute Force",
                 "evidence": json.dumps(evidence)
             })
 
@@ -242,7 +247,7 @@ def detect_impossible_travel(events):
             different_country = first_event.country != second_event.country
             time_difference = second_event.timestamp - first_event.timestamp
 
-            if different_country and time_difference <= timedelta(hours=2):
+            if different_country and time_difference <= IMPOSSIBLE_TRAVEL_MAX_GAP:
                 evidence = {
                     "user": user,
                     "first_country":first_event.country,
@@ -252,16 +257,12 @@ def detect_impossible_travel(events):
                 }
 
                 alerts.append({
-                    "rule_id": "DET-003",
-                    "rule_name": "Impossible Travel",
+                    **rule_alert_fields("DET-003"),
                     "title": f"Impossible travel detected for {user}",
                     "description": "The same user successfully authenticated from different countries within an unrealistic time window.",
-                    "severity":"High",
                     "score": 75,
                     "affected_user": user,
                     "source_ip": second_event.ip_address,
-                    "mitre_technique_id": "T1078",
-                    "mitre_technique_name": "Valid Accounts",
                     "evidence": json.dumps(evidence)
                 })
 
@@ -291,16 +292,12 @@ def detect_mfa_fatigue(events):
             }
 
             alerts.append({
-                "rule_id": "DET-004",
-                "rule_name": "MFA Fatigue",
+                **rule_alert_fields("DET-004"),
                 "title": f"MFA fatigue pattern detected for {user}",
                 "description": "Multiple MFA denials were followed by a successful MFA approval within a short window.",
-                "severity": "High",
                 "score": 85,
                 "affected_user": user,
                 "source_ip": approval.ip_address,
-                "mitre_technique_id": "T1621",
-                "mitre_technique_name":"Multi-Factor Authentication Request Generation",
                 "evidence": json.dumps(evidence)
             })
 
@@ -309,16 +306,12 @@ def detect_mfa_fatigue(events):
 def detect_suspicious_oauth_consent(events):
 
     alerts = []
-    suspicious_permissions = [
-        "Mail.Read",
-        "Files.Read.All",
-        "offline_access"]
 
     for event in events:
-        if event.operation == "ConsentToApplication":
+        if event.operation == OAUTH_OPERATION:
             details = event.details or ""
 
-            if any(permission in details for permission in suspicious_permissions):
+            if any(permission in details for permission in OAUTH_SUSPICIOUS_PERMISSIONS):
                 evidence = {
                     "user": event.user_principal_name,
                     "operation": event.operation,
@@ -326,16 +319,12 @@ def detect_suspicious_oauth_consent(events):
                 }
 
                 alerts.append({
-                    "rule_id": "DET-005",
-                    "rule_name": "Suspicious OAuth Consent",
+                    **rule_alert_fields("DET-005"),
                     "title": f"Suspicious OAuth consent by {event.user_principal_name}",
                     "description": "User granted potentially risky OAuth permissions to an application.",
-                    "severity": "High",
                     "score": 80,
                     "affected_user": event.user_principal_name,
                     "source_ip": event.ip_address,
-                    "mitre_technique_id": "T1566",
-                    "mitre_technique_name": "Phishing",
                     "evidence":json.dumps(evidence)
                 })
 
@@ -347,7 +336,7 @@ def detect_suspicious_mailbox_rule(events):
     for event in events:
         forwarding_address = extract_forwarding_address(event.details)
 
-        if (event.operation == "New-InboxRule" and forwarding_address
+        if (event.operation == MAILBOX_OPERATION and forwarding_address
                 and is_external_address(forwarding_address)):
 
             evidence = {
@@ -360,16 +349,12 @@ def detect_suspicious_mailbox_rule(events):
             }
 
             alerts.append({
-                "rule_id": "DET-006",
-                "rule_name": "Suspicious Mailbox Forwarding Rule",
+                **rule_alert_fields("DET-006"),
                 "title": f"External mailbox forwarding rule created by {event.user_principal_name}",
                 "description": "A mailbox rule was created to forward messages to an address outside the internal domains.",
-                "severity": "Critical",
                 "score": 90,
                 "affected_user": event.user_principal_name,
                 "source_ip": event.ip_address,
-                "mitre_technique_id": "T1114",
-                "mitre_technique_name": "Email Collection",
                 "evidence":json.dumps(evidence)
             })
 

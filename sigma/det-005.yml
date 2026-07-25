@@ -1,0 +1,24 @@
+title: Suspicious OAuth Consent
+id: 850c1ef3-36d2-5874-a4ab-863d677bcab2
+status: experimental
+description: Detects risky OAuth application consent events.
+author: attack-detection-and-response
+date: 2026/07/25
+tags:
+- attack.initial-access
+- attack.t1566
+logsource:
+  product: m365
+  service: threat_management
+detection:
+  selection:
+    Operation: ConsentToApplication
+    Permissions|contains:
+    - Mail.Read
+    - Files.Read.All
+    - offline_access
+  condition: selection
+falsepositives:
+- Legitimate business application
+- Admin-approved app onboarding
+level: high
